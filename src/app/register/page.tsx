@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
@@ -13,6 +13,14 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
+      .then((res) => {
+        if (res.ok) router.replace("/");
+      })
+      .catch(() => {});
+  }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -21,7 +29,8 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        credentials: "same-origin",
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -29,6 +38,7 @@ export default function RegisterPage() {
         return;
       }
       router.replace("/");
+      router.refresh();
     } catch {
       setError("Network error while creating account.");
     } finally {

@@ -56,7 +56,7 @@ export function AppShell({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
+    fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
       .then(async (res) => {
         if (!active) return;
         if (res.status === 401) {
@@ -70,7 +70,7 @@ export function AppShell({
         setAuthChecked(true);
       })
       .catch(() => {
-        if (active) setAuthChecked(true);
+        if (active) router.replace("/login");
       });
     return () => {
       active = false;
@@ -78,8 +78,12 @@ export function AppShell({
   }, [router]);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
     router.replace("/login");
+    router.refresh();
   };
 
   const navContent = (

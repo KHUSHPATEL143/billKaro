@@ -16,6 +16,9 @@ export async function POST(req: NextRequest) {
     if (!name || !email || !password) {
       return apiError("Name, email, and password are required.", 400);
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return apiError("Please enter a valid email address.", 400);
+    }
     if (password.length < 6) {
       return apiError("Password must be at least 6 characters.", 400);
     }

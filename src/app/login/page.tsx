@@ -1,15 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
-
-const DEMO_ACCOUNTS = [
-  { label: "Admin", email: "admin@billkaro.io", pass: "Admin@123" },
-  { label: "Manager", email: "manager@billkaro.io", pass: "Manager@123" },
-  { label: "Viewer", email: "viewer@billkaro.io", pass: "Viewer@123" },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,6 +11,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" })
+      .then((res) => {
+        if (res.ok) router.replace("/");
+      })
+      .catch(() => {});
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,7 +28,8 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        credentials: "same-origin",
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -34,6 +37,7 @@ export default function LoginPage() {
         return;
       }
       router.replace("/");
+      router.refresh();
     } catch {
       setError("Network error while signing in.");
     } finally {
@@ -61,8 +65,7 @@ export default function LoginPage() {
             </h1>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Role-based access control secured with bcrypt and signed HTTP-only
-            sessions.
+            Enter your account email and password to continue.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -79,9 +82,10 @@ export default function LoginPage() {
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@billkaro.io"
+                placeholder="you@company.com"
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
@@ -93,6 +97,7 @@ export default function LoginPage() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -108,39 +113,16 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
-
-          {/* Demo Role Switcher */}
-          <div className="mt-6 border-t border-slate-200 pt-4">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Demo Accounts (Fill Credentials)
-            </div>
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.label}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(acc.pass);
-                    setError(null);
-                  }}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  {acc.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Admin: full CRUD & reset · Manager: create/edit · Viewer: read-only
-            </p>
-          </div>
         </div>
 
         <div className="mt-5 flex items-center justify-between text-xs text-slate-600">
           <Link href="/pricing" className="hover:text-teal-600">
             View Public Pricing
           </Link>
-          <Link href="/register" className="font-medium text-teal-600 hover:text-teal-700">
+          <Link
+            href="/register"
+            className="font-medium text-teal-600 hover:text-teal-700"
+          >
             Create an account
           </Link>
         </div>

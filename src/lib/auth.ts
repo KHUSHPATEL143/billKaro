@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import type { UserRole } from "@/models/User";
+import { connectDB } from "@/lib/mongodb";
+import { User, type UserRole } from "@/models/User";
 
 export const SESSION_COOKIE_NAME = "billkaro_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -89,10 +90,29 @@ export function verifySessionToken(token: string): SessionUser | null {
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-  return verifySessionToken(token);
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (!token) return null;
+
+    const payload = verifySessionToken(token);
+    if (!payload) return null;
+
+    await connectDB();
+    const dbUser = await User.findById(payload.userId)
+      .select("name email role")
+      .lean();
+    if (!dbUser) return null;
+
+    return {
+      userId: String(dbUser._id),
+      email: dbUser.email,
+      name: dbUser.name,
+      role: dbUser.role,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function attachSessionCookie(
