@@ -4,9 +4,14 @@ import { connectDB } from "@/lib/mongodb";
 import { Subscription } from "@/models/Subscription";
 import { Customer } from "@/models/Customer";
 import { PricingPlan } from "@/models/PricingPlan";
-import "@/models/Product";
+import { Product } from "@/models/Product";
+import { Invoice } from "@/models/Invoice";
 import { addBillingCycle } from "@/lib/format";
-import { apiError } from "@/lib/billing";
+import {
+  apiError,
+  calculateInvoiceTotals,
+  generateInvoiceNumber,
+} from "@/lib/billing";
 import { requireAuth } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -90,13 +95,46 @@ export async function POST(req: NextRequest) {
       ],
     });
 
+    let generatedInvoice = null;
+    if (body.generateInitialInvoice) {
+      const product = await Product.findById(plan.productId).lean();
+      const invoiceNumber = await generateInvoiceNumber();
+      const totals = calculateInvoiceTotals(
+        [
+          {
+            description: `${product?.name || "Subscription"} — ${plan.name}`,
+            quantity: 1,
+            unitPriceCents: plan.priceCents,
+          },
+        ],
+        0,
+        0
+      );
+      const dueDate = new Date(startDate);
+      dueDate.setDate(dueDate.getDate() + 14);
+
+      generatedInvoice = await Invoice.create({
+        invoiceNumber,
+        customerId: customer._id,
+        subscriptionId: subscription._id,
+        status: "Pending",
+        issueDate: startDate,
+        dueDate,
+        ...totals,
+        notes: `Initial invoice for ${plan.name}`,
+      });
+    }
+
     const populated = await Subscription.findById(subscription._id)
       .populate("customerId", "name email company")
       .populate("planId", "name priceCents interval currency")
       .populate("productId", "name")
       .lean();
 
-    return NextResponse.json({ subscription: populated }, { status: 201 });
+    return NextResponse.json(
+      { subscription: populated, generatedInvoice },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/subscriptions error:", error);
     return apiError("Failed to create subscription", 500);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -27,11 +27,27 @@ const NAV_ITEMS = [
   { href: "/pricing", label: "Public Pricing", icon: Tag },
 ];
 
-interface CurrentUser {
+export interface CurrentUser {
   userId: string;
   name: string;
   email: string;
   role: "admin" | "manager" | "viewer";
+}
+
+interface AuthContextValue {
+  user: CurrentUser | null;
+  canWrite: boolean;
+  canDelete: boolean;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  user: null,
+  canWrite: false,
+  canDelete: false,
+});
+
+export function useAuth() {
+  return useContext(AuthContext);
 }
 
 export function DashboardSidebarLayout({
@@ -166,8 +182,15 @@ export function DashboardSidebarLayout({
     );
   }
 
+  const authValue: AuthContextValue = {
+    user: currentUser,
+    canWrite: currentUser?.role === "admin" || currentUser?.role === "manager",
+    canDelete: currentUser?.role === "admin",
+  };
+
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <AuthContext.Provider value={authValue}>
+      <div className="flex min-h-screen bg-slate-50">
       {/* Persistent Desktop Sidebar */}
       <aside className="hidden w-60 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{navContent}</div>
@@ -213,5 +236,6 @@ export function DashboardSidebarLayout({
         {children}
       </div>
     </div>
+    </AuthContext.Provider>
   );
 }

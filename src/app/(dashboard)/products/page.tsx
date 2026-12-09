@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Power } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/DashboardSidebarLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SlideOver } from "@/components/SlideOver";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -33,6 +34,7 @@ interface ProductRecord {
 }
 
 export default function ProductsPage() {
+  const { canWrite, canDelete } = useAuth();
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -245,14 +247,16 @@ export default function ProductsPage() {
       subtitle="Configure products and monthly, yearly, or one-time pricing tiers"
       onDataMutated={loadProducts}
       actions={
-        <button
-          type="button"
-          onClick={openCreateProduct}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Product
-        </button>
+        canWrite ? (
+          <button
+            type="button"
+            onClick={openCreateProduct}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Product
+          </button>
+        ) : undefined
       }
     >
       {loading ? (
@@ -302,44 +306,50 @@ export default function ProductsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openCreatePlan(product._id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Plan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleProductActive(product)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <Power className="h-3.5 w-3.5 text-slate-400" />
-                    {product.isActive ? "Disable" : "Enable"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditProduct(product)}
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                    title="Edit product"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDeleteTarget({
-                        type: "product",
-                        id: product._id,
-                        name: product.name,
-                      })
-                    }
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                    title="Delete product"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {canWrite && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openCreatePlan(product._id)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Plan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleProductActive(product)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Power className="h-3.5 w-3.5 text-slate-400" />
+                        {product.isActive ? "Disable" : "Enable"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditProduct(product)}
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                        title="Edit product"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDeleteTarget({
+                          type: "product",
+                          id: product._id,
+                          name: product.name,
+                        })
+                      }
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                      title="Delete product"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -387,35 +397,41 @@ export default function ProductsPage() {
                           </td>
                           <td className="px-6 py-3.5 text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => togglePlanActive(plan)}
-                                className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                {plan.isActive ? "Disable" : "Enable"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openEditPlan(plan)}
-                                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                                title="Edit plan"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDeleteTarget({
-                                    type: "plan",
-                                    id: plan._id,
-                                    name: plan.name,
-                                  })
-                                }
-                                className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                title="Delete plan"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {canWrite && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => togglePlanActive(plan)}
+                                    className="rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                                  >
+                                    {plan.isActive ? "Disable" : "Enable"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditPlan(plan)}
+                                    className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                    title="Edit plan"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeleteTarget({
+                                      type: "plan",
+                                      id: plan._id,
+                                      name: plan.name,
+                                    })
+                                  }
+                                  className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                  title="Delete plan"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Download, Eye, Trash2, CheckCircle2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Plus, Download, Eye, Trash2, CreditCard } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/DashboardSidebarLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SlideOver } from "@/components/SlideOver";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -66,11 +68,31 @@ interface PlanOption {
 const STATUS_TABS = ["All", "Pending", "Overdue", "Paid", "Draft"];
 
 export default function InvoicesPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-xs text-slate-500">Loading invoices...</div>}>
+      <InvoicesContent />
+    </Suspense>
+  );
+}
+
+function InvoicesContent() {
+  const { canWrite, canDelete } = useAuth();
+  const searchParams = useSearchParams();
+  const prefillCustomerId = searchParams.get("customerId") || "";
+  const prefillPlanId = searchParams.get("planId") || "";
+  const [prefillHandled, setPrefillHandled] = useState(false);
+
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [statusFilter, setStatusFilter] = useState("All");
   const [loading, setLoading] = useState(true);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const [payInvoice, setPayInvoice] = useState<InvoiceRecord | null>(null);
+  const [payMethod, setPayMethod] = useState("Card (Simulated)");
+  const [payNotes, setPayNotes] = useState("");
+  const [recordingPay, setRecordingPay] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
@@ -123,31 +145,59 @@ export default function InvoicesPage() {
     return () => clearTimeout(timer);
   }, [loadData]);
 
-  const openCreate = () => {
-    const today = new Date();
-    const due = new Date(today);
-    due.setDate(due.getDate() + 14);
-    setIssueDate(today.toISOString().slice(0, 10));
-    setDueDate(due.toISOString().slice(0, 10));
-    setCustomerId(customers[0]?._id || "");
-    setStatus("Pending");
-    setLineItems([
-      {
-        description: plans[0]
-          ? `${plans[0].productId?.name || "Product"} — ${plans[0].name}`
-          : "",
-        quantity: 1,
-        unitPriceDollars: plans[0]
-          ? (plans[0].priceCents / 100).toFixed(2)
-          : "49.00",
-      },
-    ]);
-    setDiscountDollars("0");
-    setTaxRate("8");
-    setNotes("");
-    setFormError(null);
-    setCreateOpen(true);
-  };
+  const openCreate = useCallback(
+    (custOverride?: string, planOverride?: string) => {
+      const today = new Date();
+      const due = new Date(today);
+      due.setDate(due.getDate() + 14);
+      setIssueDate(today.toISOString().slice(0, 10));
+      setDueDate(due.toISOString().slice(0, 10));
+      setCustomerId(custOverride || customers[0]?._id || "");
+      setStatus("Pending");
+      const chosenPlan = plans.find((p) => p._id === planOverride) || plans[0];
+      setLineItems([
+        {
+          description: chosenPlan
+            ? `${chosenPlan.productId?.name || "Product"} — ${chosenPlan.name}`
+            : "",
+          quantity: 1,
+          unitPriceDollars: chosenPlan
+            ? (chosenPlan.priceCents / 100).toFixed(2)
+            : "49.00",
+        },
+      ]);
+      setDiscountDollars("0");
+      setTaxRate("8");
+      setNotes("");
+      setFormError(null);
+      setCreateOpen(true);
+    },
+    [customers, plans]
+  );
+
+  useEffect(() => {
+    if (
+      !loading &&
+      !prefillHandled &&
+      canWrite &&
+      (prefillCustomerId || prefillPlanId) &&
+      customers.length > 0
+    ) {
+      const timer = setTimeout(() => {
+        openCreate(prefillCustomerId, prefillPlanId);
+        setPrefillHandled(true);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    loading,
+    prefillHandled,
+    canWrite,
+    prefillCustomerId,
+    prefillPlanId,
+    customers.length,
+    openCreate,
+  ]);
 
   const addPlanLineItem = (planId: string) => {
     const p = plans.find((x) => x._id === planId);
@@ -256,22 +306,65 @@ export default function InvoicesPage() {
     });
   };
 
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payInvoice) return;
+    setRecordingPay(true);
+    try {
+      const res = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceId: payInvoice._id,
+          amountCents: payInvoice.totalCents,
+          method: payMethod,
+          status: "Succeeded",
+          notes: payNotes || `Settled ${payInvoice.invoiceNumber}`,
+        }),
+      });
+      if (res.ok) {
+        const settledNum = payInvoice.invoiceNumber;
+        setPayInvoice(null);
+        setViewInvoice(null);
+        setPayNotes("");
+        setBanner(`Payment recorded and ${settledNum} marked Paid.`);
+        await loadData();
+      }
+    } finally {
+      setRecordingPay(false);
+    }
+  };
+
   return (
     <AppShell
       title="Invoices"
       subtitle="Generate itemized invoices, apply taxes & discounts, and export PDFs"
       onDataMutated={loadData}
       actions={
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Invoice
-        </button>
+        canWrite ? (
+          <button
+            type="button"
+            onClick={() => openCreate()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Invoice
+          </button>
+        ) : undefined
       }
     >
+      {banner && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          <span>{banner}</span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            className="text-emerald-700 underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Status Tabs */}
       <div className="mb-5 flex flex-wrap gap-1.5">
         {STATUS_TABS.map((tab) => (
@@ -377,24 +470,31 @@ export default function InvoicesPage() {
                           <Download className="h-3 w-3" />
                           PDF
                         </button>
-                        {inv.status !== "Paid" && (
+                        {canWrite && inv.status !== "Paid" && (
                           <button
                             type="button"
-                            onClick={() => updateStatus(inv, "Paid")}
-                            className="rounded-md p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-700"
-                            title="Mark as Paid"
+                            onClick={() => {
+                              setPayMethod("Card (Simulated)");
+                              setPayNotes("");
+                              setPayInvoice(inv);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"
+                            title="Record payment for this invoice"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <CreditCard className="h-3 w-3" />
+                            Pay
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(inv)}
-                          className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete invoice"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(inv)}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Delete invoice"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -762,38 +862,107 @@ export default function InvoicesPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
-              {viewInvoice.status !== "Pending" && (
-                <button
-                  type="button"
-                  onClick={() => updateStatus(viewInvoice, "Pending")}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Mark Pending
-                </button>
-              )}
-              {viewInvoice.status !== "Overdue" &&
-                viewInvoice.status !== "Paid" && (
+            {canWrite && (
+              <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+                {viewInvoice.status !== "Pending" &&
+                  viewInvoice.status !== "Paid" && (
+                    <button
+                      type="button"
+                      onClick={() => updateStatus(viewInvoice, "Pending")}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Mark Pending
+                    </button>
+                  )}
+                {viewInvoice.status !== "Overdue" &&
+                  viewInvoice.status !== "Paid" && (
+                    <button
+                      type="button"
+                      onClick={() => updateStatus(viewInvoice, "Overdue")}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                    >
+                      Mark Overdue
+                    </button>
+                  )}
+                {viewInvoice.status !== "Paid" && (
                   <button
                     type="button"
-                    onClick={() => updateStatus(viewInvoice, "Overdue")}
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                    onClick={() => {
+                      setPayMethod("Card (Simulated)");
+                      setPayNotes("");
+                      setPayInvoice(viewInvoice);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
                   >
-                    Mark Overdue
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Record Payment
                   </button>
                 )}
-              {viewInvoice.status !== "Paid" && (
-                <button
-                  type="button"
-                  onClick={() => updateStatus(viewInvoice, "Paid")}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-                >
-                  Mark Paid
-                </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
+      </SlideOver>
+
+      <SlideOver
+        open={Boolean(payInvoice)}
+        onClose={() => setPayInvoice(null)}
+        title={`Record Payment — ${payInvoice?.invoiceNumber || ""}`}
+        description={`Settle ${payInvoice ? formatCents(payInvoice.totalCents) : ""} for ${payInvoice?.customerId?.name || "customer"}`}
+      >
+        <form onSubmit={handleRecordPayment} className="space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs">
+            <div className="flex justify-between text-slate-600">
+              <span>Amount Due</span>
+              <span className="font-semibold text-slate-900 tabular-nums">
+                {payInvoice ? formatCents(payInvoice.totalCents) : "—"}
+              </span>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700">
+              Payment Method
+            </label>
+            <select
+              value={payMethod}
+              onChange={(e) => setPayMethod(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            >
+              <option value="Card (Simulated)">Card (Simulated)</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="UPI">UPI</option>
+              <option value="Wire">Wire</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700">
+              Notes
+            </label>
+            <input
+              value={payNotes}
+              onChange={(e) => setPayNotes(e.target.value)}
+              placeholder="Optional payment reference note"
+              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2.5 border-t border-slate-200 pt-4">
+            <button
+              type="button"
+              onClick={() => setPayInvoice(null)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={recordingPay}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {recordingPay ? "Recording..." : "Confirm Payment"}
+            </button>
+          </div>
+        </form>
       </SlideOver>
 
       <ConfirmDialog

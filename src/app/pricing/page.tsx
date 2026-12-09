@@ -179,8 +179,8 @@ export default function PublicPricingPage() {
                         <Link
                           href={
                             plan.interval === "one_time"
-                              ? "/invoices"
-                              : "/subscriptions"
+                              ? `/invoices?planId=${plan._id}`
+                              : `/subscriptions?planId=${plan._id}`
                           }
                           className="mt-6 block w-full rounded-lg bg-teal-600 py-2 text-center text-xs font-medium text-white transition-all duration-150 hover:bg-teal-700 active:scale-[0.98]"
                         >

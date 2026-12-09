@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Plus,
   ArrowUpDown,
@@ -12,6 +13,7 @@ import {
   History,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/DashboardSidebarLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SlideOver } from "@/components/SlideOver";
 import {
@@ -60,6 +62,20 @@ interface PlanOption {
 const STATUS_TABS = ["All", "Active", "Paused", "Past Due", "Cancelled"];
 
 export default function SubscriptionsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-xs text-slate-500">Loading subscriptions...</div>}>
+      <SubscriptionsContent />
+    </Suspense>
+  );
+}
+
+function SubscriptionsContent() {
+  const { canWrite } = useAuth();
+  const searchParams = useSearchParams();
+  const prefillCustomerId = searchParams.get("customerId") || "";
+  const prefillPlanId = searchParams.get("planId") || "";
+  const [prefillHandled, setPrefillHandled] = useState(false);
+
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
@@ -73,6 +89,7 @@ export default function SubscriptionsPage() {
     planId: "",
     startDate: "",
     note: "",
+    generateInitialInvoice: true,
   });
 
   const [changePlanSub, setChangePlanSub] = useState<SubscriptionRecord | null>(
@@ -121,16 +138,46 @@ export default function SubscriptionsPage() {
     return () => clearTimeout(timer);
   }, [loadData]);
 
-  const openCreate = () => {
-    setCreateForm({
-      customerId: customers[0]?._id || "",
-      planId: plans[0]?._id || "",
-      startDate: new Date().toISOString().slice(0, 10),
-      note: "",
-    });
-    setFormError(null);
-    setCreateOpen(true);
-  };
+  const openCreate = useCallback(
+    (custOverride?: string, planOverride?: string) => {
+      setCreateForm({
+        customerId: custOverride || customers[0]?._id || "",
+        planId: planOverride || plans[0]?._id || "",
+        startDate: new Date().toISOString().slice(0, 10),
+        note: "",
+        generateInitialInvoice: true,
+      });
+      setFormError(null);
+      setCreateOpen(true);
+    },
+    [customers, plans]
+  );
+
+  useEffect(() => {
+    if (
+      !loading &&
+      !prefillHandled &&
+      canWrite &&
+      (prefillCustomerId || prefillPlanId) &&
+      customers.length > 0 &&
+      plans.length > 0
+    ) {
+      const timer = setTimeout(() => {
+        openCreate(prefillCustomerId, prefillPlanId);
+        setPrefillHandled(true);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    loading,
+    prefillHandled,
+    canWrite,
+    prefillCustomerId,
+    prefillPlanId,
+    customers.length,
+    plans.length,
+    openCreate,
+  ]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,6 +195,11 @@ export default function SubscriptionsPage() {
         return;
       }
       setCreateOpen(false);
+      if (json.generatedInvoice) {
+        setBanner(
+          `Subscription started and initial invoice ${json.generatedInvoice.invoiceNumber} generated.`
+        );
+      }
       await loadData();
     } finally {
       setSaving(false);
@@ -212,14 +264,16 @@ export default function SubscriptionsPage() {
       subtitle="Manage recurring plans, upgrades, pauses, and simulated renewals"
       onDataMutated={loadData}
       actions={
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Subscription
-        </button>
+        canWrite ? (
+          <button
+            type="button"
+            onClick={() => openCreate()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Subscription
+          </button>
+        ) : undefined
       }
     >
       {banner && (
@@ -328,7 +382,7 @@ export default function SubscriptionsPage() {
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex flex-wrap items-center justify-end gap-1">
-                        {sub.status !== "Cancelled" && (
+                        {canWrite && sub.status !== "Cancelled" && (
                           <>
                             <button
                               type="button"
@@ -350,7 +404,7 @@ export default function SubscriptionsPage() {
                             </button>
                           </>
                         )}
-                        {sub.status === "Active" && (
+                        {canWrite && sub.status === "Active" && (
                           <button
                             type="button"
                             onClick={() => runAction(sub._id, "pause")}
@@ -360,18 +414,19 @@ export default function SubscriptionsPage() {
                             <Pause className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        {(sub.status === "Paused" ||
-                          sub.status === "Past Due") && (
-                          <button
-                            type="button"
-                            onClick={() => runAction(sub._id, "resume")}
-                            className="rounded-md p-1.5 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"
-                            title="Resume subscription"
-                          >
-                            <Play className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                        {sub.status !== "Cancelled" && (
+                        {canWrite &&
+                          (sub.status === "Paused" ||
+                            sub.status === "Past Due") && (
+                            <button
+                              type="button"
+                              onClick={() => runAction(sub._id, "resume")}
+                              className="rounded-md p-1.5 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"
+                              title="Resume subscription"
+                            >
+                              <Play className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        {canWrite && sub.status !== "Cancelled" && (
                           <button
                             type="button"
                             onClick={() => runAction(sub._id, "cancel")}
@@ -478,6 +533,20 @@ export default function SubscriptionsPage() {
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
           </div>
+          <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={createForm.generateInitialInvoice}
+              onChange={(e) =>
+                setCreateForm({
+                  ...createForm,
+                  generateInitialInvoice: e.target.checked,
+                })
+              }
+              className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+            />
+            <span>Issue initial invoice immediately for this billing cycle</span>
+          </label>
           <div className="flex justify-end gap-2.5 border-t border-slate-200 pt-4">
             <button
               type="button"

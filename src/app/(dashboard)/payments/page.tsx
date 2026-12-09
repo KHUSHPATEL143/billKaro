@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, CheckCircle2, XCircle, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/DashboardSidebarLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SlideOver } from "@/components/SlideOver";
 import { formatCents, formatDate } from "@/lib/format";
@@ -36,6 +37,7 @@ interface InvoiceOption {
 const STATUS_TABS = ["All", "Succeeded", "Pending", "Failed"];
 
 export default function PaymentsPage() {
+  const { canWrite, canDelete } = useAuth();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
   const [statusFilter, setStatusFilter] = useState("All");
@@ -170,14 +172,16 @@ export default function PaymentsPage() {
       subtitle="Track simulated payments against invoices and update settlement states"
       onDataMutated={loadData}
       actions={
-        <button
-          type="button"
-          onClick={openRecord}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Record Payment
-        </button>
+        canWrite ? (
+          <button
+            type="button"
+            onClick={openRecord}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Record Payment
+          </button>
+        ) : undefined
       }
     >
       <div className="mb-5 flex flex-wrap gap-1.5">
@@ -267,7 +271,7 @@ export default function PaymentsPage() {
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1">
-                        {pay.status !== "Succeeded" && (
+                        {canWrite && pay.status !== "Succeeded" && (
                           <button
                             type="button"
                             onClick={() =>
@@ -280,7 +284,7 @@ export default function PaymentsPage() {
                             Succeed
                           </button>
                         )}
-                        {pay.status !== "Failed" && (
+                        {canWrite && pay.status !== "Failed" && (
                           <button
                             type="button"
                             onClick={() =>
@@ -293,14 +297,16 @@ export default function PaymentsPage() {
                             Fail
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => deletePayment(pay._id)}
-                          className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete payment record"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => deletePayment(pay._id)}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Delete payment record"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

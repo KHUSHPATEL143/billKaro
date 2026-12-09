@@ -3,8 +3,9 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Download, Mail, Phone, MapPin } from "lucide-react";
+import { ArrowLeft, Download, Mail, Phone, MapPin, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/DashboardSidebarLayout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatCents, formatDate, formatInterval, type BillingInterval } from "@/lib/format";
 import { downloadInvoicePdf, type PdfInvoiceData } from "@/lib/pdf";
@@ -64,6 +65,7 @@ export default function CustomerDetailPage() {
 }
 
 function CustomerDetailContent() {
+  const { canWrite } = useAuth();
   const params = useParams<{ id: string }>();
   const customerId = params?.id;
 
@@ -99,13 +101,33 @@ function CustomerDetailContent() {
       subtitle={data?.customer?.company || "Subscriber account & billing history"}
       onDataMutated={loadDetail}
       actions={
-        <Link
-          href="/customers"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Customers
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/customers"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </Link>
+          {canWrite && customerId && (
+            <>
+              <Link
+                href={`/subscriptions?customerId=${customerId}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Subscription
+              </Link>
+              <Link
+                href={`/invoices?customerId=${customerId}`}
+                className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Invoice
+              </Link>
+            </>
+          )}
+        </div>
       }
     >
       {loading && (
