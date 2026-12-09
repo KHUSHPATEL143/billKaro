@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BillKaro — Billing & Subscription Management SaaS
 
-## Getting Started
+A full-stack **Billing & Subscription Management SaaS** built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, and **MongoDB (Mongoose)**.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Revenue & Analytics Dashboard (`/`)**:
+  - Monthly Recurring Revenue (MRR) & Annualized Run Rate (ARR)
+  - Recorded Revenue from settled payments
+  - Active subscriptions & open/overdue invoice totals
+  - 6-month revenue trend chart, upcoming renewals, and invoices requiring action
+- **Customer Management (`/customers`, `/customers/[id]`)**:
+  - Create, search, filter, update, and delete customer profiles with structured billing addresses
+  - 360° customer detail page showing subscriptions, invoices, and payment history
+- **Product & Pricing Management (`/products`)**:
+  - Create, edit, enable/disable, and delete products
+  - Define `monthly`, `yearly`, and `one_time` pricing plans with feature lists and active toggles
+- **Subscription Management (`/subscriptions`)**:
+  - Create recurring subscriptions with start & next billing dates
+  - Track `Active`, `Paused`, `Past Due`, and `Cancelled` statuses
+  - Upgrade or downgrade plans with full audit history timeline
+  - Simulate billing cycle renewals (auto-generates an invoice and advances `nextBillingDate`)
+- **Invoice Management & PDF Export (`/invoices`)**:
+  - Multi-line-item invoice builder with catalog quick-add, discounts, tax rate, and unique `INV-YYYY-XXXX` numbering
+  - Track `Draft`, `Pending`, `Paid`, and `Overdue` statuses
+  - Download formatted PDF invoices via `jspdf` + `jspdf-autotable`
+- **Payment Records (`/payments`)**:
+  - Record simulated payments against invoices (`Card (Simulated)`, `Bank Transfer`, `UPI`, `Wire`, `Manual`)
+  - Simulate payment status transitions (`Pending` / `Failed` → `Succeeded`) with automatic invoice status synchronization
+- **Public Pricing Page (`/pricing`)**:
+  - Customer-facing catalog of active products and plans with billing interval filtering
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Backend:** Next.js API Route Handlers (`/api/*`)
+- **Database:** MongoDB with Mongoose ODM
+- **PDF Generation:** `jspdf` & `jspdf-autotable`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Local Setup
 
-## Learn More
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. Configure environment variables by copying `.env.example` to `.env.local`:
+   ```env
+   MONGODB_URI=mongodb://127.0.0.1:27017/billkaro_billing
+   AUTH_SECRET=replace-with-a-secure-random-secret
+   ```
+   For production or Vercel deployment, use your **MongoDB Atlas** connection string.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+4. Open `http://localhost:3000` and click **Load Sample Billing Data** (or **Reset Demo Data** in the sidebar) to populate sample customers, products, subscriptions, invoices, and payments.
 
-## Deploy on Vercel
+## Deploying to Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push this repository to GitHub.
+2. Import the project in **Vercel**.
+3. Add `MONGODB_URI` in **Project Settings → Environment Variables** (pointing to MongoDB Atlas).
+4. Deploy.

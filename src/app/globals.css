@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --accent: #0d9488;
 }
 
 @theme inline {
@@ -12,15 +16,86 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+::selection {
+  background-color: #ccfbf1;
+  color: #134e4a;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  caret-color: var(--accent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes bkFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bkSlideInRight {
+  from {
+    opacity: 0.4;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes bkScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bkBarGrow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.bk-fade-up {
+  animation: bkFadeUp 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bk-slide-in-right {
+  animation: bkSlideInRight 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bk-scale-in {
+  animation: bkScaleIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bk-bar-grow {
+  transform-origin: bottom;
+  animation: bkBarGrow 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-fade-up,
+  .bk-slide-in-right,
+  .bk-scale-in,
+  .bk-bar-grow {
+    animation: none !important;
+  }
 }
